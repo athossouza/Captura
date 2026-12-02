@@ -2,18 +2,27 @@
 # Compila e empacota o Captura.app em ./build
 # Uso: ./build.sh            → só compila
 #      ./build.sh --install  → compila, instala em /Applications e abre
+#      ./build.sh --release  → compila e gera build/release/Captura-<versão>-macOS.zip para publicar
 set -euo pipefail
 cd "$(dirname "$0")"
 
-VERSION="1.1"
-BUILD_NUMBER="4"
+VERSION="1.1.1"
+BUILD_NUMBER="5"
 
-swift build -c release
+# Binário universal: roda em Macs com chip Apple (arm64) e com Intel (x86_64).
+# Compila cada arquitetura separadamente e junta com lipo (não precisa do Xcode completo).
+SLICES=()
+for ARCH in arm64 x86_64; do
+  swift build -c release --triple "${ARCH}-apple-macosx14.0"
+  SLICES+=(".build/${ARCH}-apple-macosx/release/Captura")
+done
+mkdir -p build
+lipo -create "${SLICES[@]}" -output build/Captura-universal
 
 APP="build/Captura.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp .build/release/Captura "$APP/Contents/MacOS/Captura"
+mv build/Captura-universal "$APP/Contents/MacOS/Captura"
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 
 cat > "$APP/Contents/Info.plist" <<PLIST
@@ -56,4 +65,12 @@ if [[ "${1:-}" == "--install" ]]; then
   cp -R "$APP" /Applications/Captura.app
   open /Applications/Captura.app
   echo "Instalado em /Applications/Captura.app"
+fi
+
+if [[ "${1:-}" == "--release" ]]; then
+  mkdir -p build/release
+  ZIP="build/release/Captura-${VERSION}-macOS.zip"
+  rm -f "$ZIP"
+  ditto -c -k --keepParent "$APP" "$ZIP"
+  echo "Pacote: $(pwd)/$ZIP"
 fi

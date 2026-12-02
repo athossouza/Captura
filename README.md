@@ -1,8 +1,8 @@
 # Captura: app gratuito de captura de tela para Mac, com editor de anotações e biblioteca
 
-**Captura** é um app de **screenshot para macOS**, leve e gratuito, para quem tira prints o dia todo e precisa explicar alguma coisa com eles. Com um atalho, você captura uma região, uma janela ou a tela inteira, marca o que importa com **setas, balões, retângulos, numeração, marca-texto e desfoque**, e cola onde quiser: Slack, e-mail, Teams, Jira, Zendesk, Notion, Google Docs. Tudo fica guardado numa **biblioteca de capturas** pesquisável.
+**Captura** é um app de **screenshot para macOS**, gratuito e de **código aberto** (licença MIT), para quem tira prints o dia todo e precisa explicar alguma coisa com eles. Com um atalho, você captura uma região, uma janela ou a tela inteira, marca o que importa com **setas, balões, retângulos, numeração, marca-texto e desfoque**, e cola onde quiser: Slack, e-mail, Teams, Jira, Zendesk, Notion, Google Docs. Tudo fica guardado numa **biblioteca de capturas** pesquisável.
 
-Uma **alternativa ao Snagit** feita para o Mac, sem assinatura e sem licença, só com as funções que realmente se usam no dia a dia.
+Uma **alternativa gratuita ao Snagit** feita para o Mac, sem assinatura e sem licença paga, só com as funções que realmente se usam no dia a dia.
 
 ![Editor do Captura: print anotado com retângulo, balão e numeração](docs/editor.png)
 
@@ -13,6 +13,8 @@ Durante anos eu usei o **Snagit, da TechSmith**, para tirar prints no trabalho: 
 Um dia percebi que eu usava sempre o mesmo pedaço dele: capturar, desenhar uma seta ou um balão, esconder um dado sensível e colar em outro lugar. E, de vez em quando, achar um print antigo na biblioteca. O resto, eu quase nunca abria.
 
 Então decidi fazer a minha própria versão, só com o essencial e do jeito que eu uso: rápida, nativa do macOS e sem custo. Assim nasceu o Captura.
+
+E, se resolveu o meu problema, pode resolver o de outras pessoas também. Por isso ele é **gratuito e de código aberto**: qualquer um pode baixar, usar, estudar e melhorar, sem pagar nada.
 
 ## O que ele faz
 
@@ -27,17 +29,53 @@ Então decidi fazer a minha própria versão, só com o essencial e do jeito que
 
 ![Biblioteca do Captura: capturas com nome da janela de origem, app e data](docs/biblioteca.png)
 
-## Baixar
+## Baixar e instalar
 
-Baixe a versão mais recente em [Releases](../../releases): descompacte o `Captura-x.y-macOS.zip` e arraste o **Captura.app** para Aplicativos.
+1. Baixe o arquivo `Captura-x.y.z-macOS.zip` da versão mais recente em **[Releases](https://github.com/athossouza/Captura/releases/latest)**.
+2. Descompacte (clique duas vezes no .zip) e arraste o **Captura.app** para a pasta **Aplicativos**.
+3. Abra o Captura. Na primeira vez, o macOS vai mostrar um aviso de segurança. Veja abaixo como liberar.
 
-- Requer **macOS 14 (Sonoma) ou superior** num **Mac com chip Apple** (M1 ou mais novo).
-- O build publicado é assinado localmente, não pela Apple. Na primeira vez, abra pelo botão direito › **Abrir**, ou libere em Ajustes do Sistema › Privacidade e Segurança.
-- Libere o Captura em **Gravação de Tela** (Ajustes do Sistema › Privacidade e Segurança) e abra o app de novo.
+### Requisitos
+
+- **macOS 14 (Sonoma) ou superior.**
+- Qualquer Mac: com **chip Apple** (M1, M2, M3, M4…) ou com **processador Intel**. O app é universal.
+
+### Aviso de segurança na primeira abertura (é normal)
+
+O Captura é distribuído de graça, fora da App Store, e **não tem a assinatura paga da Apple** (o programa de desenvolvedor custa US$ 99 por ano). Por isso, na primeira vez que você abrir, o macOS mostra uma mensagem como *"O Captura não pode ser aberto porque a Apple não pode verificá-lo"* ou *"não foi possível verificar se está livre de malware"*. Isso não quer dizer que o app tem vírus: só que ele não passou pelo processo pago da Apple. O código está todo aqui, aberto, para quem quiser conferir.
+
+Para liberar, faça uma vez só:
+
+1. Tente abrir o Captura e clique em **OK** (ou **Concluído**) na mensagem.
+2. Abra **Ajustes do Sistema › Privacidade e Segurança**.
+3. Role até a seção **Segurança**. Vai aparecer *"O Captura foi bloqueado…"*. Clique em **Abrir Mesmo Assim** e confirme com a sua senha ou Touch ID.
+4. Abra o Captura de novo e clique em **Abrir**.
+
+No macOS 14 (Sonoma) também funciona clicar com o **botão direito** no Captura.app › **Abrir** › **Abrir**.
+
+Se preferir o Terminal, este comando remove a marca de "baixado da internet" e libera o app:
+
+```bash
+xattr -dr com.apple.quarantine /Applications/Captura.app
+```
+
+### Permissão de Gravação de Tela
+
+O macOS só deixa um app capturar a tela se você autorizar:
+
+1. Na primeira captura (⌃⇧C), o macOS pede a permissão. Se não pedir, abra **Ajustes do Sistema › Privacidade e Segurança › Gravação de Tela e Áudio do Sistema** (ou **Gravação de Tela**).
+2. Ative o **Captura** na lista.
+3. **Feche e abra o Captura de novo.** A permissão só passa a valer depois disso.
+
+Ao atualizar para uma nova versão, basta substituir o app em Aplicativos. Normalmente a permissão continua valendo; se as capturas pararem de funcionar, desative e ative o Captura de novo na mesma lista.
 
 ## Perguntas frequentes
 
-**O Captura é gratuito?** Sim. É gratuito, sem assinatura e sem licença para renovar.
+**O Captura é gratuito?** Sim. É gratuito e de código aberto (licença MIT), sem assinatura e sem licença para renovar.
+
+**Por que ele não está na App Store?** Para continuar gratuito. Publicar na App Store ou assinar o app oficialmente exige pagar a Apple todo ano. Em troca, você libera o app uma vez, como explicado em [Aviso de segurança](#aviso-de-segurança-na-primeira-abertura-é-normal).
+
+**É seguro?** O código-fonte está todo neste repositório. O app não se conecta à internet, não coleta dados e não precisa de conta.
 
 **Ele substitui o Snagit?** Para o uso mais comum (capturar, anotar com setas e balões, desfocar, copiar e organizar os prints), sim. Ele não grava vídeo, não faz captura com rolagem nem tem modelos prontos.
 
@@ -53,7 +91,7 @@ Baixe a versão mais recente em [Releases](../../releases): descompacte o `Captu
 ./build.sh --install
 ```
 
-Compila, assina, instala em `/Applications/Captura.app` e abre. Só para compilar em `build/`, rode `./build.sh`.
+Compila (binário universal, Apple e Intel), assina, instala em `/Applications/Captura.app` e abre. Só para compilar em `build/`, rode `./build.sh`. Para gerar o .zip de uma release, rode `./build.sh --release`.
 
 Na primeira captura, o macOS pede permissão de **Gravação de Tela** em
 Ajustes do Sistema › Privacidade e Segurança. O app é assinado com o certificado local
@@ -115,6 +153,15 @@ Para abrir com outra pasta de biblioteca (por exemplo, para demonstrações): `o
 ## Ícone
 
 `swift tools/make-icon.swift .` regenera `Resources/AppIcon.icns`.
+
+
+## Contribuir
+
+Sugestões e correções são bem-vindas: abra uma [issue](https://github.com/athossouza/Captura/issues) ou envie um pull request.
+
+## Licença
+
+[MIT](LICENSE). Use, copie, modifique e distribua à vontade, inclusive comercialmente, mantendo o aviso de copyright.
 
 ---
 
