@@ -51,7 +51,13 @@ final class LibraryStore: ObservableObject {
 
     private init() {
         let base = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        root = base.appendingPathComponent("Captura/Biblioteca", isDirectory: true)
+        // Ajuste oculto para usar outra pasta (ex.: biblioteca de demonstração):
+        //   open -a Captura --args -libraryPath /caminho/da/pasta
+        if let custom = UserDefaults.standard.string(forKey: "libraryPath"), !custom.isEmpty {
+            root = URL(fileURLWithPath: (custom as NSString).expandingTildeInPath, isDirectory: true)
+        } else {
+            root = base.appendingPathComponent("Captura/Biblioteca", isDirectory: true)
+        }
         try? fm.createDirectory(at: root, withIntermediateDirectories: true)
         reload()
     }
