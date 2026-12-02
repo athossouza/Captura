@@ -5,8 +5,8 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-VERSION="1.0"
-BUILD_NUMBER="3"
+VERSION="1.1"
+BUILD_NUMBER="4"
 
 swift build -c release
 

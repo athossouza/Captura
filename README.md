@@ -1,4 +1,4 @@
-# Captura 1.0
+# Captura 1.1
 
 App de captura e anotação de tela para macOS (14 ou superior). Fica na barra de menus.
 
