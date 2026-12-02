@@ -1,0 +1,413 @@
+import AppKit
+import Carbon
+import ServiceManagement
+import SwiftUI
+
+enum CaptureMode {
+    case region, window, fullScreen
+
+    var arguments: [String] {
+        switch self {
+        case .region: return ["-i", "-x"]          // seleção de área (Espaço alterna para janela)
+        case .window: return ["-i", "-W", "-x"]    // clique na janela
+        case .fullScreen: return ["-x", "-m"]      // tela principal
+        }
+    }
+}
+
+/// Preferências simples guardadas em UserDefaults.
+enum Settings {
+    private static let autoCopyKey = "autoCopy"
+    static var autoCopy: Bool {
+        get { UserDefaults.standard.object(forKey: autoCopyKey) as? Bool ?? true }   // ligado por padrão
+        set { UserDefaults.standard.set(newValue, forKey: autoCopyKey) }
+    }
+}
+
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelegate {
+    private var statusItem: NSStatusItem!
+    private var autoCopyItem: NSMenuItem!
+    private var loginItem: NSMenuItem!
+    private var countdownTimer: Timer?
+    private var editors: [EditorWindowController] = []
+    private var libraryWindow: NSWindow?
+    private var capturing = false
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        NSApp.setActivationPolicy(.accessory)
+        buildMainMenu()
+        buildStatusItem()
+
+        let mods = controlKey | shiftKey
+        HotKeys.shared.register(keyCode: kVK_ANSI_C, modifiers: mods) { [weak self] in self?.capture(.region) }
+        HotKeys.shared.register(keyCode: kVK_ANSI_2, modifiers: mods) { [weak self] in self?.capture(.window) }
+        HotKeys.shared.register(keyCode: kVK_ANSI_3, modifiers: mods) { [weak self] in self?.capture(.fullScreen) }
+        HotKeys.shared.register(keyCode: kVK_ANSI_L, modifiers: mods) { [weak self] in self?.showLibrary() }
+
+        let atLogin = launchedAtLogin
+
+        let hasAccess = CGPreflightScreenCaptureAccess()
+        Log.write("iniciado. Permissão de gravação de tela: \(hasAccess)")
+        if !hasAccess {
+            CGRequestScreenCaptureAccess()
+        }
+        if !atLogin {
+            DispatchQueue.main.async { self.showLibrary() }
+        }
+
+        // Comandos externos (automação e testes): region, window, full, library, open:<caminho.png>
+        DistributedNotificationCenter.default().addObserver(
+            forName: Notification.Name("app.captura.command"), object: nil, queue: .main
+        ) { [weak self] note in
+            let cmd = (note.object as? String) ?? ""
+            Log.write("comando externo '\(cmd)'")
+            switch cmd {
+            case "region": self?.capture(.region)
+            case "window": self?.capture(.window)
+            case "full": self?.capture(.fullScreen)
+            case "library": self?.showLibrary()
+            default:
+                if cmd.hasPrefix("open:") {
+                    let src = URL(fileURLWithPath: String(cmd.dropFirst(5)))
+                    let tmp = FileManager.default.temporaryDirectory
+                        .appendingPathComponent("captura-\(UUID().uuidString).png")
+                    try? FileManager.default.copyItem(at: src, to: tmp)
+                    self?.finishCapture(tmp)
+                }
+            }
+        }
+    }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+
+    /// Clicar no ícone do app (Dock, Finder, Spotlight) com ele já aberto mostra a biblioteca.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if !flag { showLibrary() }
+        return true
+    }
+
+    /// Aberto automaticamente no login? Nesse caso fica discreto, só na barra de menus.
+    private var launchedAtLogin: Bool {
+        if let event = NSAppleEventManager.shared().currentAppleEvent,
+           event.eventID == kAEOpenApplication,
+           event.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem {
+            return true
+        }
+        // Itens de login do SMAppService não mandam esse evento: considera login se o Mac ligou há pouco.
+        return ProcessInfo.processInfo.systemUptime < 180
+    }
+
+    // MARK: Barra de menus
+
+    private func buildStatusItem() {
+        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        statusItem.button?.image = NSImage(systemSymbolName: "camera.viewfinder", accessibilityDescription: "Captura")
+
+        let menu = NSMenu()
+        menu.delegate = self
+        menu.addItem(item("Capturar região", #selector(captureRegion), "c", [.control, .shift]))
+        menu.addItem(item("Capturar janela", #selector(captureWindow), "2", [.control, .shift]))
+        menu.addItem(item("Capturar tela inteira", #selector(captureFullScreen), "3", [.control, .shift]))
+        menu.addItem(item("Capturar tela inteira em 5 s", #selector(captureDelayed), "", []))
+        menu.addItem(.separator())
+        menu.addItem(item("Biblioteca", #selector(showLibrary), "l", [.control, .shift]))
+        menu.addItem(.separator())
+        autoCopyItem = item("Copiar automaticamente após capturar", #selector(toggleAutoCopy), "", [])
+        menu.addItem(autoCopyItem)
+        loginItem = item("Abrir ao iniciar sessão", #selector(toggleLogin), "", [])
+        menu.addItem(loginItem)
+        menu.addItem(.separator())
+        menu.addItem(item("Sobre o Captura", #selector(showAbout), "", []))
+        menu.addItem(item("Encerrar Captura", #selector(NSApplication.terminate(_:)), "q", [.command], target: NSApp))
+        statusItem.menu = menu
+    }
+
+    private func item(_ title: String, _ action: Selector, _ key: String,
+                      _ mods: NSEvent.ModifierFlags, target: AnyObject? = nil) -> NSMenuItem {
+        let i = NSMenuItem(title: title, action: action, keyEquivalent: key)
+        i.keyEquivalentModifierMask = mods
+        i.target = target ?? self
+        return i
+    }
+
+    /// Menu principal (aparece quando há uma janela aberta).
+    private func buildMainMenu() {
+        let main = NSMenu()
+
+        let appMenu = NSMenu()
+        appMenu.addItem(item("Sobre o Captura", #selector(showAbout), "", []))
+        appMenu.addItem(.separator())
+        appMenu.addItem(withTitle: "Ocultar Captura", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+        appMenu.addItem(withTitle: "Encerrar Captura", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        addSubmenu(appMenu, title: "Captura", to: main)
+
+        let file = NSMenu(title: "Arquivo")
+        file.addItem(item("Capturar região", #selector(captureRegion), "c", [.control, .shift]))
+        file.addItem(item("Capturar janela", #selector(captureWindow), "2", [.control, .shift]))
+        file.addItem(item("Capturar tela inteira", #selector(captureFullScreen), "3", [.control, .shift]))
+        file.addItem(item("Biblioteca", #selector(showLibrary), "l", [.control, .shift]))
+        file.addItem(.separator())
+        file.addItem(withTitle: "Salvar", action: #selector(EditorWindowController.saveDocument(_:)), keyEquivalent: "s")
+        file.addItem(withTitle: "Exportar…", action: #selector(EditorWindowController.exportDocument(_:)), keyEquivalent: "S")
+        file.addItem(withTitle: "Fechar", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        addSubmenu(file, title: "Arquivo", to: main)
+
+        let edit = NSMenu(title: "Editar")
+        edit.addItem(withTitle: "Desfazer", action: #selector(EditorWindowController.undoAnnotation(_:)), keyEquivalent: "z")
+        edit.addItem(withTitle: "Refazer", action: #selector(EditorWindowController.redoAnnotation(_:)), keyEquivalent: "Z")
+        edit.addItem(.separator())
+        edit.addItem(withTitle: "Recortar", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        edit.addItem(withTitle: "Copiar", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        edit.addItem(withTitle: "Colar", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        edit.addItem(withTitle: "Apagar", action: #selector(NSText.delete(_:)), keyEquivalent: "")
+        edit.addItem(withTitle: "Selecionar tudo", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        addSubmenu(edit, title: "Editar", to: main)
+
+        let view = NSMenu(title: "Visualizar")
+        view.addItem(withTitle: "Ajustar à janela", action: #selector(EditorWindowController.zoomToFit(_:)), keyEquivalent: "0")
+        view.addItem(withTitle: "Tamanho real", action: #selector(EditorWindowController.zoomActualSize(_:)), keyEquivalent: "1")
+        view.addItem(withTitle: "Ampliar", action: #selector(EditorWindowController.zoomInCanvas(_:)), keyEquivalent: "=")
+        view.addItem(withTitle: "Reduzir", action: #selector(EditorWindowController.zoomOutCanvas(_:)), keyEquivalent: "-")
+        addSubmenu(view, title: "Visualizar", to: main)
+
+        let windowMenu = NSMenu(title: "Janela")
+        windowMenu.addItem(withTitle: "Minimizar", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
+        addSubmenu(windowMenu, title: "Janela", to: main)
+        NSApp.windowsMenu = windowMenu
+
+        NSApp.mainMenu = main
+    }
+
+    private func addSubmenu(_ submenu: NSMenu, title: String, to main: NSMenu) {
+        let holder = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+        holder.submenu = submenu
+        main.addItem(holder)
+    }
+
+    // MARK: Captura
+
+    @objc private func captureRegion() { capture(.region) }
+    @objc private func captureWindow() { capture(.window) }
+    @objc private func captureFullScreen() { capture(.fullScreen) }
+
+    /// Útil para capturar menus abertos: conta 5 s (visível na barra de menus) e captura a tela inteira.
+    /// Depois é só recortar no editor.
+    @objc private func captureDelayed() {
+        countdownTimer?.invalidate()
+        var remaining = 5
+        statusItem.button?.imagePosition = .imageLeading
+        statusItem.length = NSStatusItem.variableLength
+        statusItem.button?.title = " \(remaining)"
+        countdownTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] t in
+            guard let self else { t.invalidate(); return }
+            remaining -= 1
+            if remaining > 0 {
+                self.statusItem.button?.title = " \(remaining)"
+            } else {
+                t.invalidate()
+                self.statusItem.button?.title = ""
+                self.statusItem.length = NSStatusItem.squareLength
+                self.capture(.fullScreen)
+            }
+        }
+    }
+
+    private func captureDelayedFromLibrary() {
+        libraryWindow?.orderOut(nil)
+        captureDelayed()
+    }
+
+    // MARK: Preferências
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        autoCopyItem.state = Settings.autoCopy ? .on : .off
+        loginItem.state = SMAppService.mainApp.status == .enabled ? .on : .off
+    }
+
+    @objc private func toggleAutoCopy() { Settings.autoCopy.toggle() }
+
+    @objc private func toggleLogin() {
+        do {
+            if SMAppService.mainApp.status == .enabled {
+                try SMAppService.mainApp.unregister()
+            } else {
+                try SMAppService.mainApp.register()
+            }
+        } catch {
+            showApp()
+            let alert = NSAlert()
+            alert.messageText = "Não foi possível alterar a abertura automática"
+            alert.informativeText = "\(error.localizedDescription)\n\nDica: instale o Captura na pasta Aplicativos (./build.sh --install)."
+            alert.runModal()
+            updateActivationPolicy()
+        }
+    }
+
+    @objc private func showAbout() {
+        showApp()
+        NSApp.orderFrontStandardAboutPanel(options: [
+            .credits: NSAttributedString(
+                string: "Captura de tela, anotações e biblioteca.\n⌃⇧C região · ⌃⇧2 janela · ⌃⇧3 tela inteira · ⌃⇧L biblioteca",
+                attributes: [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor.secondaryLabelColor]
+            ),
+        ])
+    }
+
+    func capture(_ mode: CaptureMode) {
+        guard !capturing else { return }
+        capturing = true
+        countdownTimer?.invalidate()
+
+        // Lista de janelas antes de qualquer coisa sair da frente (para saber de onde veio a captura).
+        let detector = SourceDetector()
+
+        // Como no Snagit: a biblioteca sai da frente durante a captura e volta depois.
+        let hideLibrary = libraryWindow?.isVisible == true
+        if hideLibrary { libraryWindow?.orderOut(nil) }
+        let delay: TimeInterval = hideLibrary ? 0.3 : 0
+
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+            self?.runScreencapture(mode, restoreLibrary: hideLibrary, detector: detector)
+        }
+    }
+
+    private func runScreencapture(_ mode: CaptureMode, restoreLibrary: Bool, detector: SourceDetector) {
+        let tmp = FileManager.default.temporaryDirectory
+            .appendingPathComponent("captura-\(UUID().uuidString).png")
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+        process.arguments = mode.arguments + [tmp.path]
+        let errPipe = Pipe()
+        process.standardError = errPipe
+        Log.write("iniciando screencapture \(process.arguments ?? [])")
+        process.terminationHandler = { [weak self] p in
+            let err = String(data: errPipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
+            let exists = FileManager.default.fileExists(atPath: tmp.path)
+            Log.write("screencapture terminou (status \(p.terminationStatus), arquivo: \(exists)) \(err)")
+            let blocked = !exists && err.contains("could not create image")
+            DispatchQueue.main.async {
+                detector.stopTracking()
+                guard let self else { return }
+                self.capturing = false
+                if restoreLibrary {
+                    if exists { self.libraryWindow?.orderFront(nil) } else { self.showLibrary() }
+                }
+                if blocked {
+                    self.showPermissionAlert()
+                } else {
+                    let source = exists ? detector.detect(mode: mode) : nil
+                    if let source { Log.write("origem: \(source.app) — \(source.title)") }
+                    self.finishCapture(tmp, source: source)
+                }
+            }
+        }
+        detector.startTracking()
+        do {
+            try process.run()
+        } catch {
+            detector.stopTracking()
+            capturing = false
+            if restoreLibrary { showLibrary() }
+            NSAlert(error: error).runModal()
+        }
+    }
+
+    /// O macOS bloqueia a captura até o usuário liberar "Gravação de Tela" para o app.
+    private func showPermissionAlert() {
+        showApp()
+        let alert = NSAlert()
+        alert.messageText = "O Captura precisa de permissão para gravar a tela"
+        alert.informativeText = """
+        Em Ajustes do Sistema › Privacidade e Segurança › Gravação de Tela e Áudio do Sistema, \
+        ative o Captura. Se ele já estiver na lista, remova-o (botão −) e adicione de novo.
+
+        Depois, reabra o Captura (o macOS oferece "Sair e Reabrir").
+        """
+        alert.addButton(withTitle: "Abrir Ajustes")
+        alert.addButton(withTitle: "Agora não")
+        if alert.runModal() == .alertFirstButtonReturn {
+            CGRequestScreenCaptureAccess()
+            let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")!
+            NSWorkspace.shared.open(url)
+        }
+        updateActivationPolicy()
+    }
+
+    private func finishCapture(_ tmp: URL, source: CaptureSource? = nil) {
+        // Sem arquivo = o usuário cancelou com Esc.
+        guard FileManager.default.fileExists(atPath: tmp.path) else { return }
+        do {
+            let item = try LibraryStore.shared.importCapture(from: tmp, source: source)
+            if Settings.autoCopy { LibraryStore.shared.copy(item) }
+            openEditor(item)
+        } catch {
+            showApp()
+            NSAlert(error: error).runModal()
+        }
+    }
+
+    // MARK: Janelas
+
+    func openEditor(_ item: CaptureItem) {
+        showApp()
+        if let existing = editors.first(where: { $0.item.id == item.id }) {
+            existing.window?.makeKeyAndOrderFront(nil)
+            return
+        }
+        guard let editor = EditorWindowController(item: item) else {
+            let alert = NSAlert()
+            alert.messageText = "Não foi possível abrir esta captura."
+            alert.runModal()
+            return
+        }
+        editor.onClose = { [weak self] e in
+            self?.editors.removeAll { $0 === e }
+            self?.updateActivationPolicy()
+        }
+        editors.append(editor)
+        editor.showWindow(nil)
+        editor.window?.makeKeyAndOrderFront(nil)
+    }
+
+    @objc func showLibrary() {
+        if libraryWindow == nil {
+            let w = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 900, height: 620),
+                             styleMask: [.titled, .closable, .miniaturizable, .resizable],
+                             backing: .buffered, defer: false)
+            w.title = "Biblioteca — Captura"
+            w.isReleasedWhenClosed = false
+            w.contentView = NSHostingView(rootView: LibraryView(
+                store: LibraryStore.shared,
+                onOpen: { [weak self] in self?.openEditor($0) },
+                onCapture: { [weak self] in self?.capture($0) },
+                onCaptureDelayed: { [weak self] in self?.captureDelayedFromLibrary() }
+            ))
+            w.center()
+            w.setFrameAutosaveName("Biblioteca")
+            w.delegate = self
+            libraryWindow = w
+        }
+        LibraryStore.shared.reload()
+        showApp()
+        libraryWindow?.makeKeyAndOrderFront(nil)
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        if (notification.object as? NSWindow) === libraryWindow { updateActivationPolicy() }
+    }
+
+    /// Com janelas abertas o app aparece no Dock e no ⌘Tab; sem janelas, fica só na barra de menus.
+    private func showApp() {
+        NSApp.setActivationPolicy(.regular)
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    private func updateActivationPolicy() {
+        DispatchQueue.main.async {
+            let libraryOpen = self.libraryWindow?.isVisible ?? false
+            if self.editors.isEmpty && !libraryOpen {
+                NSApp.setActivationPolicy(.accessory)
+            }
+        }
+    }
+}
