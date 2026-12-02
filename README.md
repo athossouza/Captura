@@ -1,5 +1,7 @@
 # Captura: app gratuito de captura de tela para Mac, com editor de anotações e biblioteca
 
+🇧🇷 Português · [🇺🇸 English](README.en.md)
+
 **Captura** é um app de **screenshot para macOS**, gratuito e de **código aberto** (licença MIT), para quem tira prints o dia todo e precisa explicar alguma coisa com eles. Com um atalho, você captura uma região, uma janela ou a tela inteira, marca o que importa com **setas, balões, retângulos, numeração, marca-texto e desfoque**, e cola onde quiser: Slack, e-mail, Teams, Jira, Zendesk, Notion, Google Docs. Tudo fica guardado numa **biblioteca de capturas** pesquisável.
 
 Uma **alternativa gratuita ao Snagit** feita para o Mac, sem assinatura e sem licença paga, só com as funções que realmente se usam no dia a dia.
@@ -25,6 +27,7 @@ E, se resolveu o meu problema, pode resolver o de outras pessoas também. Por is
 - **Biblioteca de capturas:** cada print recebe automaticamente o nome da janela de onde veio (o título do site ou do app), e dá para buscar por nome, app ou data.
 - **Arraste e solte:** arraste uma miniatura da biblioteca direto para o Slack, o e-mail ou o Finder, já com um nome de arquivo legível.
 - **Exportar em PNG** em alta resolução (Retina).
+- **Em português e inglês:** segue o idioma do Mac, ou escolha no menu **Idioma**.
 - **Leve e nativo:** feito em Swift, fica na barra de menus, sem conta, sem nuvem e sem enviar nada para a internet. Suas capturas ficam só no seu Mac.
 
 ![Biblioteca do Captura: capturas com nome da janela de origem, app e data](docs/biblioteca.png)
@@ -110,6 +113,8 @@ Sem esse certificado, o build usa assinatura ad hoc, e a permissão se perde a c
 No menu do ícone também há: **Capturar tela inteira em 5 s** (para menus abertos; depois recorte no editor),
 **Copiar automaticamente após capturar** (ligado por padrão: a captura vai direto para a área de transferência; depois de anotar, use Copiar para levar a versão editada) e **Abrir ao iniciar sessão**.
 
+**Idioma:** o Captura usa o idioma do macOS (português ou inglês; outros idiomas caem no inglês). Para trocar, use o menu do ícone › **Idioma** › Automático, Português ou English. O app pede para reiniciar e já abre no novo idioma. Também dá para escolher em Ajustes do Sistema › Geral › Idioma e Região › Aplicativos.
+
 ## Editor
 
 | Tecla | Ferramenta |
@@ -149,6 +154,10 @@ O app aceita comandos por notificação distribuída `app.captura.command`, com 
 `region`, `window`, `full`, `library` ou `open:/caminho/imagem.png`.
 O log de diagnóstico fica em `~/Library/Application Support/Captura/captura.log`.
 Para abrir com outra pasta de biblioteca (por exemplo, para demonstrações): `open -a Captura --args -libraryPath /caminho/da/pasta`.
+
+## Traduções
+
+Os textos ficam em `Resources/<idioma>.lproj/Localizable.strings`. As chaves são o texto em português; `en.lproj` tem a tradução para inglês. Para adicionar um idioma, copie `en.lproj`, traduza os valores e inclua o código do idioma em `CFBundleLocalizations` no `build.sh`.
 
 ## Ícone
 

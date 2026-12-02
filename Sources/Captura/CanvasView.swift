@@ -444,7 +444,7 @@ final class CanvasView: NSView, NSTextFieldDelegate {
         let font = Renderer.font(for: a.lineWidth)
         let tf = NSTextField(string: a.text)
         tf.font = font
-        tf.placeholderString = "Enter confirma · ⌥Enter quebra linha"
+        tf.placeholderString = L("Enter confirma · ⌥Enter quebra linha")
         tf.isBordered = true
         tf.isBezeled = true
         tf.bezelStyle = .roundedBezel

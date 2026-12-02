@@ -26,7 +26,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
     private static let palette: [NSColor] = [
         .systemRed, .systemOrange, .systemYellow, .systemGreen, .systemBlue, .systemPurple, .black, .white,
     ]
-    private static let widths: [(String, CGFloat)] = [("Fino", 2), ("Médio", 4), ("Grosso", 7), ("Extra", 11)]
+    private static let widths: [(String, CGFloat)] = [(L("Fino"), 2), (L("Médio"), 4), (L("Grosso"), 7), (L("Extra"), 11)]
 
     init?(item: CaptureItem) {
         guard let image = NSImage(contentsOf: item.originalURL), let renderer = Renderer(image: image) else {
@@ -75,7 +75,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
             let b = NSButton(image: Self.swatch(c), target: self, action: #selector(presetColor(_:)))
             b.isBordered = false
             b.tag = i
-            b.toolTip = "Cor"
+            b.toolTip = L("Cor")
             swatches.append(b)
         }
 
@@ -83,7 +83,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
         colorWell.color = canvas.color
         colorWell.target = self
         colorWell.action = #selector(colorChanged(_:))
-        colorWell.toolTip = "Outra cor"
+        colorWell.toolTip = L("Outra cor")
 
         let widthPopup = NSPopUpButton(frame: .zero, pullsDown: false)
         widthPopup.addItems(withTitles: Self.widths.map(\.0))
@@ -92,14 +92,14 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
         widthPopup.selectItem(at: nearest)
         widthPopup.target = self
         widthPopup.action = #selector(widthChanged(_:))
-        widthPopup.toolTip = "Espessura / tamanho do texto"
+        widthPopup.toolTip = L("Espessura / tamanho do texto")
 
-        copyButton = NSButton(title: "Copiar", target: self, action: #selector(copy(_:)))
+        copyButton = NSButton(title: L("Copiar"), target: self, action: #selector(copy(_:)))
         copyButton.image = NSImage(systemSymbolName: "doc.on.doc", accessibilityDescription: nil)
         copyButton.imagePosition = .imageLeading
-        copyButton.toolTip = "Copiar imagem (⌘C)"
-        let exportButton = NSButton(title: "Exportar…", target: self, action: #selector(exportDocument(_:)))
-        exportButton.toolTip = "Salvar PNG em outro lugar (⇧⌘S)"
+        copyButton.toolTip = L("Copiar imagem (⌘C)")
+        let exportButton = NSButton(title: L("Exportar…"), target: self, action: #selector(exportDocument(_:)))
+        exportButton.toolTip = L("Salvar PNG em outro lugar (⇧⌘S)")
 
         let spacer = NSView()
         spacer.setContentHuggingPriority(.init(1), for: .horizontal)
@@ -211,8 +211,8 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
         canvas.finishEditing()
         guard let png = save() else { NSSound.beep(); return }
         LibraryStore.copyPNG(png)
-        copyButton.title = "Copiado!"
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in self?.copyButton.title = "Copiar" }
+        copyButton.title = L("Copiado!")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in self?.copyButton.title = L("Copiar") }
     }
 
     @objc func saveDocument(_ sender: Any?) {

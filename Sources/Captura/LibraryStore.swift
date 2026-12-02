@@ -28,8 +28,14 @@ struct CaptureItem: Identifiable, Hashable {
 
     static let titleFormatter: DateFormatter = {
         let f = DateFormatter()
-        f.locale = Locale(identifier: "pt_BR")
-        f.dateFormat = "dd/MM/yyyy 'às' HH:mm:ss"
+        if AppLanguage.isPortuguese {
+            f.locale = Locale(identifier: "pt_BR")
+            f.dateFormat = "dd/MM/yyyy 'às' HH:mm:ss"
+        } else {
+            f.locale = Locale(identifier: "en_US")
+            f.dateStyle = .medium
+            f.timeStyle = .medium
+        }
         return f
     }()
 }

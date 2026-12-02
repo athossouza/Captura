@@ -21,16 +21,16 @@ enum Tool: String, CaseIterable, Codable {
 
     var label: String {
         switch self {
-        case .select: return "Selecionar e mover (V). Com qualquer ferramenta, clique num objeto para mover ou arraste as alças"
-        case .crop: return "Recortar: arraste a área, Enter aplica, clique simples desfaz (C)"
-        case .arrow: return "Seta (A)"
-        case .rect: return "Retângulo (R)"
-        case .ellipse: return "Elipse (E)"
-        case .text: return "Texto (T)"
-        case .callout: return "Balão: arraste do alvo até onde o balão fica (B)"
-        case .step: return "Numeração 1, 2, 3… (N)"
-        case .highlight: return "Marca-texto (H)"
-        case .blur: return "Desfocar / ocultar (X)"
+        case .select: return L("Selecionar e mover (V). Com qualquer ferramenta, clique num objeto para mover ou arraste as alças")
+        case .crop: return L("Recortar: arraste a área, Enter aplica, clique simples desfaz (C)")
+        case .arrow: return L("Seta (A)")
+        case .rect: return L("Retângulo (R)")
+        case .ellipse: return L("Elipse (E)")
+        case .text: return L("Texto (T)")
+        case .callout: return L("Balão: arraste do alvo até onde o balão fica (B)")
+        case .step: return L("Numeração 1, 2, 3… (N)")
+        case .highlight: return L("Marca-texto (H)")
+        case .blur: return L("Desfocar / ocultar (X)")
         }
     }
 

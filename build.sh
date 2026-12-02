@@ -6,8 +6,8 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-VERSION="1.1.1"
-BUILD_NUMBER="5"
+VERSION="1.2"
+BUILD_NUMBER="6"
 
 # Binário universal: roda em Macs com chip Apple (arm64) e com Intel (x86_64).
 # Compila cada arquitetura separadamente e junta com lipo (não precisa do Xcode completo).
@@ -24,6 +24,8 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 mv build/Captura-universal "$APP/Contents/MacOS/Captura"
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
+# Traduções (inglês e português)
+cp -R Resources/*.lproj "$APP/Contents/Resources/"
 
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -31,6 +33,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <plist version="1.0">
 <dict>
   <key>CFBundleName</key><string>Captura</string>
+  <key>CFBundleDevelopmentRegion</key><string>en</string>
+  <key>CFBundleLocalizations</key><array><string>en</string><string>pt-BR</string></array>
   <key>CFBundleDisplayName</key><string>Captura</string>
   <key>CFBundleIdentifier</key><string>app.captura.mac</string>
   <key>CFBundleExecutable</key><string>Captura</string>

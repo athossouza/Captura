@@ -29,18 +29,18 @@ struct LibraryView: View {
             content
         }
         .frame(minWidth: 560, minHeight: 380)
-        .alert("Renomear captura", isPresented: Binding(
+        .alert(L("Renomear captura"), isPresented: Binding(
             get: { renaming != nil },
             set: { if !$0 { renaming = nil } }
         )) {
-            TextField("Nome", text: $newName)
-            Button("Renomear") {
+            TextField(L("Nome"), text: $newName)
+            Button(L("Renomear")) {
                 if let item = renaming { store.rename(item, to: newName) }
                 renaming = nil
             }
-            Button("Cancelar", role: .cancel) { renaming = nil }
+            Button(L("Cancelar"), role: .cancel) { renaming = nil }
         } message: {
-            Text("Deixe em branco para voltar a usar a data.")
+            Text(L("Deixe em branco para voltar a usar a data."))
         }
     }
 
@@ -48,7 +48,7 @@ struct LibraryView: View {
         HStack(spacing: 10) {
             HStack(spacing: 6) {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                TextField("Buscar por nome, app ou data", text: $query)
+                TextField(L("Buscar por nome, app ou data"), text: $query)
                     .textFieldStyle(.plain)
                 if !query.isEmpty {
                     Button { query = "" } label: { Image(systemName: "xmark.circle.fill") }
@@ -65,7 +65,7 @@ struct LibraryView: View {
             Text(countLabel).foregroundStyle(.secondary).font(.callout)
             Spacer()
             Button { NSWorkspace.shared.open(store.root) } label: {
-                Label("Abrir pasta", systemImage: "folder")
+                Label(L("Abrir pasta"), systemImage: "folder")
             }
             captureButton
         }
@@ -76,25 +76,25 @@ struct LibraryView: View {
     private var captureButton: some View {
         HStack(spacing: 2) {
             Button { onCapture(.region) } label: {
-                Label("Capturar", systemImage: "camera.viewfinder")
+                Label(L("Capturar"), systemImage: "camera.viewfinder")
                     .padding(.horizontal, 4)
             }
             .keyboardShortcut("n")
-            .help("Capturar uma região da tela (⌘N, ou ⌃⇧C de qualquer app)")
+            .help(L("Capturar uma região da tela (⌘N, ou ⌃⇧C de qualquer app)"))
 
             Menu {
-                Button { onCapture(.region) } label: { Label("Região  ⌃⇧C", systemImage: "rectangle.dashed") }
-                Button { onCapture(.window) } label: { Label("Janela  ⌃⇧2", systemImage: "macwindow") }
-                Button { onCapture(.fullScreen) } label: { Label("Tela inteira  ⌃⇧3", systemImage: "display") }
+                Button { onCapture(.region) } label: { Label(L("Região") + "  ⌃⇧C", systemImage: "rectangle.dashed") }
+                Button { onCapture(.window) } label: { Label(L("Janela") + "  ⌃⇧2", systemImage: "macwindow") }
+                Button { onCapture(.fullScreen) } label: { Label(L("Tela inteira") + "  ⌃⇧3", systemImage: "display") }
                 Divider()
-                Button { onCaptureDelayed() } label: { Label("Tela inteira em 5 s", systemImage: "timer") }
+                Button { onCaptureDelayed() } label: { Label(L("Tela inteira em 5 s"), systemImage: "timer") }
             } label: {
                 Image(systemName: "chevron.down")
             }
             .menuIndicator(.hidden)
             .menuStyle(.button)
             .fixedSize()
-            .help("Outras formas de captura")
+            .help(L("Outras formas de captura"))
         }
         .buttonStyle(.borderedProminent)
         .controlSize(.large)
@@ -102,27 +102,27 @@ struct LibraryView: View {
 
     private var countLabel: String {
         let n = filtered.count
-        return n == 1 ? "1 captura" : "\(n) capturas"
+        return n == 1 ? L("1 captura") : L("%d capturas", n)
     }
 
     @ViewBuilder
     private var content: some View {
         if store.items.isEmpty {
             VStack(spacing: 14) {
-                placeholder(icon: "photo.on.rectangle.angled", title: "Nenhuma captura ainda",
-                            subtitle: "Clique em Capturar ou use ⌃⇧C de qualquer app.")
+                placeholder(icon: "photo.on.rectangle.angled", title: L("Nenhuma captura ainda"),
+                            subtitle: L("Clique em Capturar ou use ⌃⇧C de qualquer app."))
                     .frame(maxHeight: 160)
                 HStack(spacing: 10) {
-                    Button { onCapture(.region) } label: { Label("Região", systemImage: "rectangle.dashed") }
-                    Button { onCapture(.window) } label: { Label("Janela", systemImage: "macwindow") }
-                    Button { onCapture(.fullScreen) } label: { Label("Tela inteira", systemImage: "display") }
+                    Button { onCapture(.region) } label: { Label(L("Região"), systemImage: "rectangle.dashed") }
+                    Button { onCapture(.window) } label: { Label(L("Janela"), systemImage: "macwindow") }
+                    Button { onCapture(.fullScreen) } label: { Label(L("Tela inteira"), systemImage: "display") }
                 }
                 .controlSize(.large)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if filtered.isEmpty {
-            placeholder(icon: "magnifyingglass", title: "Nada encontrado",
-                        subtitle: "Nenhuma captura corresponde a “\(query)”.")
+            placeholder(icon: "magnifyingglass", title: L("Nada encontrado"),
+                        subtitle: L("Nenhuma captura corresponde a “%@”.", query))
         } else {
             ScrollView {
                 LazyVGrid(columns: columns, spacing: 16) {
@@ -131,17 +131,17 @@ struct LibraryView: View {
                             .onTapGesture(count: 2) { onOpen(item) }
                             .onDrag { NSItemProvider(contentsOf: store.shareableFile(for: item)) ?? NSItemProvider() }
                             .contextMenu {
-                                Button("Abrir no editor") { onOpen(item) }
-                                Button("Copiar imagem") { store.copy(item) }
-                                Button("Renomear…") {
+                                Button(L("Abrir no editor")) { onOpen(item) }
+                                Button(L("Copiar imagem")) { store.copy(item) }
+                                Button(L("Renomear…")) {
                                     newName = item.name ?? ""
                                     renaming = item
                                 }
-                                Button("Mostrar no Finder") {
+                                Button(L("Mostrar no Finder")) {
                                     NSWorkspace.shared.activateFileViewerSelecting([item.displayURL])
                                 }
                                 Divider()
-                                Button("Mover para o Lixo", role: .destructive) { store.trash(item) }
+                                Button(L("Mover para o Lixo"), role: .destructive) { store.trash(item) }
                             }
                     }
                 }
@@ -184,6 +184,6 @@ private struct LibraryCell: View {
             }
         }
         .contentShape(Rectangle())
-        .help("\(item.title)\nClique duas vezes para editar. Arraste para outro app. Botão direito para mais opções.")
+        .help(item.title + "\n" + L("Clique duas vezes para editar. Arraste para outro app. Botão direito para mais opções."))
     }
 }

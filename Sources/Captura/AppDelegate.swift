@@ -48,6 +48,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     private var statusItem: NSStatusItem!
     private var autoCopyItem: NSMenuItem!
     private var loginItem: NSMenuItem!
+    private var languageItems: [NSMenuItem] = []
     private var countdownTimer: Timer?
     private var editors: [EditorWindowController] = []
     private var libraryWindow: NSWindow?
@@ -125,20 +126,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
         let menu = NSMenu()
         menu.delegate = self
-        menu.addItem(item("Capturar região", #selector(captureRegion), "c", [.control, .shift]))
-        menu.addItem(item("Capturar janela", #selector(captureWindow), "2", [.control, .shift]))
-        menu.addItem(item("Capturar tela inteira", #selector(captureFullScreen), "3", [.control, .shift]))
-        menu.addItem(item("Capturar tela inteira em 5 s", #selector(captureDelayed), "", []))
+        menu.addItem(item(L("Capturar região"), #selector(captureRegion), "c", [.control, .shift]))
+        menu.addItem(item(L("Capturar janela"), #selector(captureWindow), "2", [.control, .shift]))
+        menu.addItem(item(L("Capturar tela inteira"), #selector(captureFullScreen), "3", [.control, .shift]))
+        menu.addItem(item(L("Capturar tela inteira em 5 s"), #selector(captureDelayed), "", []))
         menu.addItem(.separator())
-        menu.addItem(item("Biblioteca", #selector(showLibrary), "l", [.control, .shift]))
+        menu.addItem(item(L("Biblioteca"), #selector(showLibrary), "l", [.control, .shift]))
         menu.addItem(.separator())
-        autoCopyItem = item("Copiar automaticamente após capturar", #selector(toggleAutoCopy), "", [])
+        autoCopyItem = item(L("Copiar automaticamente após capturar"), #selector(toggleAutoCopy), "", [])
         menu.addItem(autoCopyItem)
-        loginItem = item("Abrir ao iniciar sessão", #selector(toggleLogin), "", [])
+        loginItem = item(L("Abrir ao iniciar sessão"), #selector(toggleLogin), "", [])
         menu.addItem(loginItem)
+        menu.addItem(languageMenuItem())
         menu.addItem(.separator())
-        menu.addItem(item("Sobre o Captura", #selector(showAbout), "", []))
-        menu.addItem(item("Encerrar Captura", #selector(NSApplication.terminate(_:)), "q", [.command], target: NSApp))
+        menu.addItem(item(L("Sobre o Captura"), #selector(showAbout), "", []))
+        menu.addItem(item(L("Encerrar Captura"), #selector(NSApplication.terminate(_:)), "q", [.command], target: NSApp))
         statusItem.menu = menu
     }
 
@@ -155,44 +157,45 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         let main = NSMenu()
 
         let appMenu = NSMenu()
-        appMenu.addItem(item("Sobre o Captura", #selector(showAbout), "", []))
+        appMenu.addItem(item(L("Sobre o Captura"), #selector(showAbout), "", []))
+        appMenu.addItem(languageMenuItem())
         appMenu.addItem(.separator())
-        appMenu.addItem(withTitle: "Ocultar Captura", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
-        appMenu.addItem(withTitle: "Encerrar Captura", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appMenu.addItem(withTitle: L("Ocultar Captura"), action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+        appMenu.addItem(withTitle: L("Encerrar Captura"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         addSubmenu(appMenu, title: "Captura", to: main)
 
-        let file = NSMenu(title: "Arquivo")
-        file.addItem(item("Capturar região", #selector(captureRegion), "c", [.control, .shift]))
-        file.addItem(item("Capturar janela", #selector(captureWindow), "2", [.control, .shift]))
-        file.addItem(item("Capturar tela inteira", #selector(captureFullScreen), "3", [.control, .shift]))
-        file.addItem(item("Biblioteca", #selector(showLibrary), "l", [.control, .shift]))
+        let file = NSMenu(title: L("Arquivo"))
+        file.addItem(item(L("Capturar região"), #selector(captureRegion), "c", [.control, .shift]))
+        file.addItem(item(L("Capturar janela"), #selector(captureWindow), "2", [.control, .shift]))
+        file.addItem(item(L("Capturar tela inteira"), #selector(captureFullScreen), "3", [.control, .shift]))
+        file.addItem(item(L("Biblioteca"), #selector(showLibrary), "l", [.control, .shift]))
         file.addItem(.separator())
-        file.addItem(withTitle: "Salvar", action: #selector(EditorWindowController.saveDocument(_:)), keyEquivalent: "s")
+        file.addItem(withTitle: L("Salvar"), action: #selector(EditorWindowController.saveDocument(_:)), keyEquivalent: "s")
         file.addItem(withTitle: "Exportar…", action: #selector(EditorWindowController.exportDocument(_:)), keyEquivalent: "S")
-        file.addItem(withTitle: "Fechar", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
-        addSubmenu(file, title: "Arquivo", to: main)
+        file.addItem(withTitle: L("Fechar"), action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        addSubmenu(file, title: L("Arquivo"), to: main)
 
-        let edit = NSMenu(title: "Editar")
-        edit.addItem(withTitle: "Desfazer", action: #selector(EditorWindowController.undoAnnotation(_:)), keyEquivalent: "z")
-        edit.addItem(withTitle: "Refazer", action: #selector(EditorWindowController.redoAnnotation(_:)), keyEquivalent: "Z")
+        let edit = NSMenu(title: L("Editar"))
+        edit.addItem(withTitle: L("Desfazer"), action: #selector(EditorWindowController.undoAnnotation(_:)), keyEquivalent: "z")
+        edit.addItem(withTitle: L("Refazer"), action: #selector(EditorWindowController.redoAnnotation(_:)), keyEquivalent: "Z")
         edit.addItem(.separator())
-        edit.addItem(withTitle: "Recortar", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
-        edit.addItem(withTitle: "Copiar", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
-        edit.addItem(withTitle: "Colar", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
-        edit.addItem(withTitle: "Apagar", action: #selector(NSText.delete(_:)), keyEquivalent: "")
-        edit.addItem(withTitle: "Selecionar tudo", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
-        addSubmenu(edit, title: "Editar", to: main)
+        edit.addItem(withTitle: L("Recortar"), action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        edit.addItem(withTitle: L("Copiar"), action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        edit.addItem(withTitle: L("Colar"), action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        edit.addItem(withTitle: L("Apagar"), action: #selector(NSText.delete(_:)), keyEquivalent: "")
+        edit.addItem(withTitle: L("Selecionar tudo"), action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        addSubmenu(edit, title: L("Editar"), to: main)
 
-        let view = NSMenu(title: "Visualizar")
-        view.addItem(withTitle: "Ajustar à janela", action: #selector(EditorWindowController.zoomToFit(_:)), keyEquivalent: "0")
-        view.addItem(withTitle: "Tamanho real", action: #selector(EditorWindowController.zoomActualSize(_:)), keyEquivalent: "1")
-        view.addItem(withTitle: "Ampliar", action: #selector(EditorWindowController.zoomInCanvas(_:)), keyEquivalent: "=")
-        view.addItem(withTitle: "Reduzir", action: #selector(EditorWindowController.zoomOutCanvas(_:)), keyEquivalent: "-")
-        addSubmenu(view, title: "Visualizar", to: main)
+        let view = NSMenu(title: L("Visualizar"))
+        view.addItem(withTitle: L("Ajustar à janela"), action: #selector(EditorWindowController.zoomToFit(_:)), keyEquivalent: "0")
+        view.addItem(withTitle: L("Tamanho real"), action: #selector(EditorWindowController.zoomActualSize(_:)), keyEquivalent: "1")
+        view.addItem(withTitle: L("Ampliar"), action: #selector(EditorWindowController.zoomInCanvas(_:)), keyEquivalent: "=")
+        view.addItem(withTitle: L("Reduzir"), action: #selector(EditorWindowController.zoomOutCanvas(_:)), keyEquivalent: "-")
+        addSubmenu(view, title: L("Visualizar"), to: main)
 
-        let windowMenu = NSMenu(title: "Janela")
-        windowMenu.addItem(withTitle: "Minimizar", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
-        addSubmenu(windowMenu, title: "Janela", to: main)
+        let windowMenu = NSMenu(title: L("Janela"))
+        windowMenu.addItem(withTitle: L("Minimizar"), action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
+        addSubmenu(windowMenu, title: L("Janela"), to: main)
         NSApp.windowsMenu = windowMenu
 
         NSApp.mainMenu = main
@@ -241,10 +244,54 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         autoCopyItem.state = Settings.autoCopy ? .on : .off
+        let selected = AppLanguage.selected
+        for i in languageItems { i.state = (i.representedObject as? String) == selected.rawValue ? .on : .off }
         loginItem.state = SMAppService.mainApp.status == .enabled ? .on : .off
     }
 
     @objc private func toggleAutoCopy() { Settings.autoCopy.toggle() }
+
+    // MARK: Idioma
+
+    private func languageMenuItem() -> NSMenuItem {
+        let sub = NSMenu(title: L("Idioma"))
+        sub.delegate = self
+        for lang in AppLanguage.allCases {
+            let i = NSMenuItem(title: lang.menuTitle, action: #selector(chooseLanguage(_:)), keyEquivalent: "")
+            i.target = self
+            i.representedObject = lang.rawValue
+            sub.addItem(i)
+            languageItems.append(i)
+            if lang == .system { sub.addItem(.separator()) }
+        }
+        let holder = NSMenuItem(title: L("Idioma"), action: nil, keyEquivalent: "")
+        holder.image = NSImage(systemSymbolName: "globe", accessibilityDescription: nil)
+        holder.submenu = sub
+        return holder
+    }
+
+    @objc private func chooseLanguage(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String, let lang = AppLanguage(rawValue: raw),
+              lang != AppLanguage.selected else { return }
+        lang.apply()
+        showApp()
+        let alert = NSAlert()
+        alert.messageText = L("Reiniciar o Captura para trocar o idioma?")
+        alert.informativeText = L("O novo idioma vale depois que o app abre de novo.")
+        alert.addButton(withTitle: L("Reiniciar agora"))
+        alert.addButton(withTitle: L("Depois"))
+        if alert.runModal() == .alertFirstButtonReturn { relaunch() } else { updateActivationPolicy() }
+    }
+
+    /// Abre uma nova cópia do app logo depois que esta encerrar.
+    private func relaunch() {
+        let path = Bundle.main.bundlePath
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/bin/sh")
+        p.arguments = ["-c", "sleep 1; /usr/bin/open \"$0\"", path]
+        try? p.run()
+        NSApp.terminate(nil)
+    }
 
     @objc private func toggleLogin() {
         do {
@@ -256,8 +303,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         } catch {
             showApp()
             let alert = NSAlert()
-            alert.messageText = "Não foi possível alterar a abertura automática"
-            alert.informativeText = "\(error.localizedDescription)\n\nDica: instale o Captura na pasta Aplicativos (./build.sh --install)."
+            alert.messageText = L("Não foi possível alterar a abertura automática")
+            alert.informativeText = error.localizedDescription + "\n\n" + L("Dica: instale o Captura na pasta Aplicativos (./build.sh --install).")
             alert.runModal()
             updateActivationPolicy()
         }
@@ -267,7 +314,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         showApp()
         NSApp.orderFrontStandardAboutPanel(options: [
             .credits: NSAttributedString(
-                string: "Captura de tela, anotações e biblioteca.\n⌃⇧C região · ⌃⇧2 janela · ⌃⇧3 tela inteira · ⌃⇧L biblioteca",
+                string: L("Captura de tela, anotações e biblioteca.\n⌃⇧C região · ⌃⇧2 janela · ⌃⇧3 tela inteira · ⌃⇧L biblioteca"),
                 attributes: [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor.secondaryLabelColor]
             ),
         ])
@@ -336,15 +383,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     private func showPermissionAlert() {
         showApp()
         let alert = NSAlert()
-        alert.messageText = "O Captura precisa de permissão para gravar a tela"
-        alert.informativeText = """
-        Em Ajustes do Sistema › Privacidade e Segurança › Gravação de Tela e Áudio do Sistema, \
-        ative o Captura. Se ele já estiver na lista, remova-o (botão −) e adicione de novo.
-
-        Depois, reabra o Captura (o macOS oferece "Sair e Reabrir").
-        """
-        alert.addButton(withTitle: "Abrir Ajustes")
-        alert.addButton(withTitle: "Agora não")
+        alert.messageText = L("O Captura precisa de permissão para gravar a tela")
+        alert.informativeText = L("Em Ajustes do Sistema › Privacidade e Segurança › Gravação de Tela e Áudio do Sistema, ative o Captura. Se ele já estiver na lista, remova-o (botão −) e adicione de novo.\n\nDepois, reabra o Captura (o macOS oferece “Sair e Reabrir”).")
+        alert.addButton(withTitle: L("Abrir Ajustes"))
+        alert.addButton(withTitle: L("Agora não"))
         if alert.runModal() == .alertFirstButtonReturn {
             CGRequestScreenCaptureAccess()
             let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")!
@@ -376,7 +418,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         }
         guard let editor = EditorWindowController(item: item) else {
             let alert = NSAlert()
-            alert.messageText = "Não foi possível abrir esta captura."
+            alert.messageText = L("Não foi possível abrir esta captura.")
             alert.runModal()
             return
         }
@@ -394,7 +436,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             let w = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 900, height: 620),
                              styleMask: [.titled, .closable, .miniaturizable, .resizable],
                              backing: .buffered, defer: false)
-            w.title = "Biblioteca — Captura"
+            w.title = L("Biblioteca — Captura")
             w.isReleasedWhenClosed = false
             w.contentView = NSHostingView(rootView: LibraryView(
                 store: LibraryStore.shared,
