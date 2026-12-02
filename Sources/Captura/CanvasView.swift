@@ -13,10 +13,10 @@ final class CanvasView: NSView, NSTextFieldDelegate {
             guard tool != oldValue else { return }
             commitText()
             if oldValue != .crop { toolBeforeCrop = oldValue }
-            if tool != .select { selectedID = nil }
+            if tool == .crop { selectedID = nil }
             draftCrop = nil
             updateGeometry()
-            window?.invalidateCursorRects(for: self)
+            updateCursor()
             onToolChange?(tool)
         }
     }
@@ -33,6 +33,7 @@ final class CanvasView: NSView, NSTextFieldDelegate {
     private var dragOrigin: CGPoint = .zero
     private var lastPoint: CGPoint = .zero
     private var movedDuringDrag = false
+    private var dragMode: DragMode = .none
     private var toolBeforeCrop: Tool = .arrow
     private var undoStack: [EditState] = []
     private var redoStack: [EditState] = []
@@ -53,8 +54,40 @@ final class CanvasView: NSView, NSTextFieldDelegate {
     override var acceptsFirstResponder: Bool { true }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
-    override func resetCursorRects() {
-        addCursorRect(bounds, cursor: tool == .select ? .arrow : .crosshair)
+    private enum DragMode { case none, draw, move, resize(Int), crop }
+
+    /// Zoom atual, para alças e tolerâncias terem o mesmo tamanho na tela.
+    private var magnification: CGFloat { max(0.05, enclosingScrollView?.magnification ?? 1) }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        trackingAreas.forEach(removeTrackingArea)
+        addTrackingArea(NSTrackingArea(rect: .zero,
+                                       options: [.mouseMoved, .mouseEnteredAndExited, .cursorUpdate,
+                                                 .activeInKeyWindow, .inVisibleRect],
+                                       owner: self))
+    }
+
+    override func mouseMoved(with e: NSEvent) { updateCursor(convert(e.locationInWindow, from: nil)) }
+    override func cursorUpdate(with e: NSEvent) { updateCursor(convert(e.locationInWindow, from: nil)) }
+    override func mouseExited(with e: NSEvent) { NSCursor.arrow.set() }
+
+    /// Mãozinha sobre objetos (dá para arrastar), dedo sobre as alças, mira para desenhar.
+    private func updateCursor(_ point: CGPoint? = nil) {
+        guard let window else { return }
+        let p = point ?? convert(window.mouseLocationOutsideOfEventStream, from: nil)
+        guard bounds.contains(p), textField == nil else { return }
+        let cursor: NSCursor
+        if tool == .crop {
+            cursor = .crosshair
+        } else if let a = selectedAnnotation, handleIndex(at: p, for: a) != nil {
+            cursor = .pointingHand
+        } else if hit(p) != nil {
+            cursor = .openHand
+        } else {
+            cursor = tool == .select ? .arrow : .crosshair
+        }
+        cursor.set()
     }
 
     // MARK: Geometria
@@ -93,14 +126,76 @@ final class CanvasView: NSView, NSTextFieldDelegate {
 
         if tool == .crop { drawCropOverlay() }
 
-        if let id = selectedID, let a = annotations.first(where: { $0.id == id }) {
-            let r = renderer.bounds(a).insetBy(dx: -5, dy: -5)
+        if let a = selectedAnnotation, a.id != textTarget?.id, tool != .crop { drawSelection(a) }
+    }
+
+    private func drawSelection(_ a: Annotation) {
+        let m = magnification
+        if a.tool != .arrow {
+            let r = renderer.bounds(a).insetBy(dx: -5 / m, dy: -5 / m)
             let p = NSBezierPath(rect: r)
-            p.lineWidth = 1
-            p.setLineDash([4, 3], count: 2, phase: 0)
+            p.lineWidth = 1 / m
+            p.setLineDash([4 / m, 3 / m], count: 2, phase: 0)
             NSColor.white.setStroke(); p.stroke()
-            p.setLineDash([4, 3], count: 2, phase: 4)
+            p.setLineDash([4 / m, 3 / m], count: 2, phase: 4 / m)
             NSColor.controlAccentColor.setStroke(); p.stroke()
+        }
+        let radius = 5 / m
+        for h in handles(for: a) {
+            let c = NSBezierPath(ovalIn: CGRect(x: h.x - radius, y: h.y - radius, width: radius * 2, height: radius * 2))
+            c.lineWidth = 1.5 / m
+            NSColor.white.setFill(); c.fill()
+            NSColor.controlAccentColor.setStroke(); c.stroke()
+        }
+    }
+
+    // MARK: Alças (esticar, encurtar, redimensionar)
+
+    /// Seta: as duas pontas. Formas: os quatro cantos. Balão: a ponta que aponta para o alvo.
+    private func handles(for a: Annotation) -> [CGPoint] {
+        switch a.tool {
+        case .arrow: return [a.start, a.end]
+        case .callout: return [a.start]
+        case .rect, .ellipse, .highlight, .blur:
+            let r = a.rect
+            return [CGPoint(x: r.minX, y: r.minY), CGPoint(x: r.maxX, y: r.minY),
+                    CGPoint(x: r.maxX, y: r.maxY), CGPoint(x: r.minX, y: r.maxY)]
+        default: return []
+        }
+    }
+
+    private func handleIndex(at p: CGPoint, for a: Annotation) -> Int? {
+        let tol = 9 / magnification
+        return handles(for: a).firstIndex { hypot($0.x - p.x, $0.y - p.y) <= tol }
+    }
+
+    /// Antes de redimensionar uma forma, deixa start no canto superior esquerdo e end no inferior direito,
+    /// para que cada alça corresponda sempre ao mesmo canto.
+    private func prepareResize(_ i: Int) {
+        let a = annotations[i]
+        guard [.rect, .ellipse, .highlight, .blur].contains(a.tool) else { return }
+        let r = a.rect
+        annotations[i].start = CGPoint(x: r.minX, y: r.minY)
+        annotations[i].end = CGPoint(x: r.maxX, y: r.maxY)
+    }
+
+    private func resize(_ a: inout Annotation, handle: Int, to p: CGPoint, shift: Bool) {
+        switch a.tool {
+        case .arrow:
+            if handle == 0 {
+                a.start = shift ? constrained(from: a.end, to: p, tool: .arrow) : p
+            } else {
+                a.end = shift ? constrained(from: a.start, to: p, tool: .arrow) : p
+            }
+        case .callout:
+            a.start = p
+        default:
+            switch handle {
+            case 0: a.start = p
+            case 1: a.end.x = p.x; a.start.y = p.y
+            case 2: a.end = p
+            default: a.start.x = p.x; a.end.y = p.y
+            }
         }
     }
 
@@ -158,52 +253,86 @@ final class CanvasView: NSView, NSTextFieldDelegate {
         lastPoint = p
         dragOrigin = p
         movedDuringDrag = false
+        dragMode = .none
 
-        switch tool {
-        case .select:
-            selectedID = hit(p)?.id
-            if e.clickCount == 2, let a = selectedAnnotation, a.tool == .text || a.tool == .callout {
-                beginText(for: a)
-            }
-        case .crop:
+        if tool == .crop {
             draftCrop = CGRect(origin: p, size: .zero)
+            dragMode = .crop
+            return
+        }
+
+        // Com qualquer ferramenta: alça do objeto selecionado → redimensiona; objeto → seleciona e move.
+        if let a = selectedAnnotation, let h = handleIndex(at: p, for: a),
+           let i = annotations.firstIndex(where: { $0.id == a.id }) {
+            prepareResize(i)
+            dragMode = .resize(h)
+            return
+        }
+        if let a = hit(p) {
+            selectedID = a.id
+            if e.clickCount == 2, a.tool == .text || a.tool == .callout {
+                beginText(for: a)
+                return
+            }
+            dragMode = .move
+            NSCursor.closedHand.set()
+            return
+        }
+
+        selectedID = nil
+        switch tool {
+        case .select, .crop:
+            break
         case .step:
             pushUndo()
             var a = newAnnotation(at: p)
             a.number = (annotations.filter { $0.tool == .step }.map(\.number).max() ?? 0) + 1
             annotations.append(a)
+            selectedID = a.id
             changed()
         case .text:
             beginText(for: newAnnotation(at: p))
         default:
             draft = newAnnotation(at: p)
+            dragMode = .draw
         }
     }
 
     override func mouseDragged(with e: NSEvent) {
         let p = point(e)
-        switch tool {
-        case .select:
+        let shift = e.modifierFlags.contains(.shift)
+        switch dragMode {
+        case .move:
             guard let id = selectedID, let i = annotations.firstIndex(where: { $0.id == id }) else { return }
             if !movedDuringDrag { pushUndo(); movedDuringDrag = true }
             annotations[i].move(by: CGSize(width: p.x - lastPoint.x, height: p.y - lastPoint.y))
             lastPoint = p
             needsDisplay = true
+        case .resize(let h):
+            guard let id = selectedID, let i = annotations.firstIndex(where: { $0.id == id }) else { return }
+            if !movedDuringDrag { pushUndo(); movedDuringDrag = true }
+            resize(&annotations[i], handle: h, to: p, shift: shift)
+            needsDisplay = true
         case .crop:
             draftCrop = CGRect(x: min(dragOrigin.x, p.x), y: min(dragOrigin.y, p.y),
                                width: abs(p.x - dragOrigin.x), height: abs(p.y - dragOrigin.y))
             needsDisplay = true
-        default:
+        case .draw:
             guard var d = draft else { return }
-            d.end = e.modifierFlags.contains(.shift) ? constrained(from: d.start, to: p, tool: d.tool) : p
+            d.end = shift ? constrained(from: d.start, to: p, tool: d.tool) : p
             draft = d
             needsDisplay = true
+        case .none:
+            break
         }
     }
 
     override func mouseUp(with e: NSEvent) {
-        switch tool {
-        case .select:
+        let mode = dragMode
+        dragMode = .none
+        defer { updateCursor(point(e)) }
+        switch mode {
+        case .move, .resize:
             if movedDuringDrag { changed() }
         case .crop:
             guard let d = draftCrop else { return }
@@ -220,7 +349,7 @@ final class CanvasView: NSView, NSTextFieldDelegate {
             } else {
                 needsDisplay = true
             }
-        default:
+        case .draw:
             guard let d = draft else { return }
             draft = nil
             let tiny = hypot(d.end.x - d.start.x, d.end.y - d.start.y) < 4
@@ -233,7 +362,10 @@ final class CanvasView: NSView, NSTextFieldDelegate {
             guard !tiny else { needsDisplay = true; return }
             pushUndo()
             annotations.append(d)
+            selectedID = d.id
             changed()
+        case .none:
+            break
         }
     }
 
@@ -259,13 +391,41 @@ final class CanvasView: NSView, NSTextFieldDelegate {
         return annotations.first { $0.id == id }
     }
 
+    /// Objeto sob o ponteiro. Com uma ferramenta de desenho, retângulos, elipses, marca-texto e desfoque
+    /// só são "pegos" pela borda (para dar para desenhar por cima deles), a não ser que já estejam selecionados.
     private func hit(_ p: CGPoint) -> Annotation? {
-        annotations.reversed().first { a in
-            if a.tool == .arrow {
-                return distance(p, segment: a.start, a.end) <= max(10, a.lineWidth * 1.5)
+        let tol = 8 / magnification
+        return annotations.reversed().first { a in
+            let lineTol = max(tol, a.lineWidth / 2 + tol / 2)
+            let inside = tool == .select || a.id == selectedID
+            switch a.tool {
+            case .arrow:
+                return distance(p, segment: a.start, a.end) <= lineTol
+            case .callout:
+                return renderer.calloutBox(a).insetBy(dx: -tol / 2, dy: -tol / 2).contains(p)
+                    || distance(p, segment: a.start, a.end) <= lineTol
+            case .text, .step:
+                return renderer.bounds(a).insetBy(dx: -tol / 2, dy: -tol / 2).contains(p)
+            case .ellipse:
+                let r = a.rect
+                if inside, r.insetBy(dx: -lineTol, dy: -lineTol).contains(p) { return true }
+                let rx = r.width / 2, ry = r.height / 2
+                guard rx > 0, ry > 0 else { return distance(p, segment: a.start, a.end) <= lineTol }
+                let nx = (p.x - r.midX) / rx, ny = (p.y - r.midY) / ry
+                return abs(sqrt(nx * nx + ny * ny) - 1) * min(rx, ry) <= lineTol
+            default:   // rect, highlight, blur
+                let r = a.rect
+                if inside { return r.insetBy(dx: -lineTol, dy: -lineTol).contains(p) }
+                return distanceToBorder(p, of: r) <= lineTol
             }
-            return renderer.bounds(a).insetBy(dx: -6, dy: -6).contains(p)
         }
+    }
+
+    private func distanceToBorder(_ p: CGPoint, of r: CGRect) -> CGFloat {
+        let dx = max(r.minX - p.x, 0, p.x - r.maxX)
+        let dy = max(r.minY - p.y, 0, p.y - r.maxY)
+        if dx > 0 || dy > 0 { return hypot(dx, dy) }
+        return min(p.x - r.minX, r.maxX - p.x, p.y - r.minY, r.maxY - p.y)
     }
 
     private func distance(_ p: CGPoint, segment a: CGPoint, _ b: CGPoint) -> CGFloat {
@@ -352,6 +512,7 @@ final class CanvasView: NSView, NSTextFieldDelegate {
             pushUndo()
             a.text = s
             annotations.append(a)
+            selectedID = a.id
         }
         window?.makeFirstResponder(self)
         changed()
@@ -374,6 +535,8 @@ final class CanvasView: NSView, NSTextFieldDelegate {
             switch e.keyCode {
             case 51, 117: deleteSelected(); return                  // Delete / Forward delete
             case 36, 76: if tool == .crop { tool = toolBeforeCrop }; return  // Enter aplica o recorte
+            case 123, 124, 125, 126:                                  // setas: empurra o selecionado
+                nudge(keyCode: e.keyCode, step: e.modifierFlags.contains(.shift) ? 10 : 1); return
             case 53:                                                  // Esc
                 if tool == .crop { tool = toolBeforeCrop } else { selectedID = nil }
                 return
@@ -397,6 +560,22 @@ final class CanvasView: NSView, NSTextFieldDelegate {
         pushUndo()
         annotations.remove(at: i)
         selectedID = nil
+        changed()
+    }
+
+    private func nudge(keyCode: UInt16, step: CGFloat) {
+        guard let id = selectedID, let i = annotations.firstIndex(where: { $0.id == id }) else {
+            NSSound.beep(); return
+        }
+        let d: CGSize
+        switch keyCode {
+        case 123: d = CGSize(width: -step, height: 0)
+        case 124: d = CGSize(width: step, height: 0)
+        case 125: d = CGSize(width: 0, height: step)
+        default: d = CGSize(width: 0, height: -step)
+        }
+        pushUndo()
+        annotations[i].move(by: d)
         changed()
     }
 

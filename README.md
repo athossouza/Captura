@@ -41,7 +41,9 @@ No menu do ícone também há: **Capturar tela inteira em 5 s** (para menus aber
 | H | Marca-texto |
 | X | Desfocar (pixeliza dados sensíveis) |
 
-Delete apaga a anotação selecionada. Cor e espessura ficam na barra e também se aplicam à anotação selecionada.
+Com **qualquer ferramenta**, clique num objeto para selecioná-lo e arraste para mover. Arraste as **alças** para editar: as pontas da seta (comprimento e direção; Shift trava em 45°), os cantos de retângulos, elipses, marca-texto e desfoque, e a ponta do balão. Retângulos e elipses são pegos pela borda, para dar para desenhar por cima deles. As setas do teclado empurram o objeto (Shift = 10 pt).
+
+Delete apaga a anotação selecionada. Cor e espessura ficam na barra e também se aplicam à anotação selecionada. O editor lembra a última cor e espessura usadas (na primeira vez, Grosso).
 
 ⌘C copia a imagem final · ⌘S salva · ⇧⌘S exporta PNG · ⌘Z / ⇧⌘Z desfazem e refazem ·
 ⌘0 ajusta à janela · ⌘1 tamanho real · ⌘= / ⌘− zoom (ou pinça no trackpad).

@@ -22,6 +22,26 @@ enum Settings {
         get { UserDefaults.standard.object(forKey: autoCopyKey) as? Bool ?? true }   // ligado por padrão
         set { UserDefaults.standard.set(newValue, forKey: autoCopyKey) }
     }
+
+    /// Última espessura usada no editor (padrão: Grosso).
+    static var lineWidth: CGFloat {
+        get { let v = UserDefaults.standard.double(forKey: "lineWidth"); return v > 0 ? v : 7 }
+        set { UserDefaults.standard.set(Double(newValue), forKey: "lineWidth") }
+    }
+
+    /// Última cor usada no editor (padrão: vermelho).
+    static var color: NSColor {
+        get {
+            guard let c = UserDefaults.standard.array(forKey: "color") as? [Double], c.count == 4 else {
+                return .systemRed
+            }
+            return NSColor(srgbRed: c[0], green: c[1], blue: c[2], alpha: c[3])
+        }
+        set {
+            let c = RGBA(newValue)
+            UserDefaults.standard.set([c.r, c.g, c.b, c.a].map(Double.init), forKey: "color")
+        }
+    }
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelegate {

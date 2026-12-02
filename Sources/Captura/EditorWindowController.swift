@@ -44,6 +44,8 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
         super.init(window: window)
         window.delegate = self
 
+        canvas.lineWidth = Settings.lineWidth
+        canvas.color = Settings.color
         buildUI()
         sizeWindowToFit()
 
@@ -85,7 +87,9 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
 
         let widthPopup = NSPopUpButton(frame: .zero, pullsDown: false)
         widthPopup.addItems(withTitles: Self.widths.map(\.0))
-        widthPopup.selectItem(at: 1)
+        let current = canvas.lineWidth
+        let nearest = Self.widths.indices.min { abs(Self.widths[$0].1 - current) < abs(Self.widths[$1].1 - current) } ?? 2
+        widthPopup.selectItem(at: nearest)
         widthPopup.target = self
         widthPopup.action = #selector(widthChanged(_:))
         widthPopup.toolTip = "Espessura / tamanho do texto"
@@ -186,13 +190,18 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
         let c = Self.palette[b.tag]
         colorWell.color = c
         canvas.color = c
+        Settings.color = c
         window?.makeFirstResponder(canvas)
     }
 
-    @objc private func colorChanged(_ w: NSColorWell) { canvas.color = w.color }
+    @objc private func colorChanged(_ w: NSColorWell) {
+        canvas.color = w.color
+        Settings.color = w.color
+    }
 
     @objc private func widthChanged(_ p: NSPopUpButton) {
         canvas.lineWidth = Self.widths[max(0, p.indexOfSelectedItem)].1
+        Settings.lineWidth = canvas.lineWidth
         window?.makeFirstResponder(canvas)
     }
 

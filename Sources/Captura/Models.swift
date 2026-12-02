@@ -21,7 +21,7 @@ enum Tool: String, CaseIterable, Codable {
 
     var label: String {
         switch self {
-        case .select: return "Selecionar e mover (V)"
+        case .select: return "Selecionar e mover (V). Com qualquer ferramenta, clique num objeto para mover ou arraste as alças"
         case .crop: return "Recortar: arraste a área, Enter aplica, clique simples desfaz (C)"
         case .arrow: return "Seta (A)"
         case .rect: return "Retângulo (R)"
