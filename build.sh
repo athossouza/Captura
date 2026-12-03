@@ -6,8 +6,8 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-VERSION="1.2"
-BUILD_NUMBER="6"
+VERSION="1.3"
+BUILD_NUMBER="7"
 
 # Binário universal: roda em Macs com chip Apple (arm64) e com Intel (x86_64).
 # Compila cada arquitetura separadamente e junta com lipo (não precisa do Xcode completo).

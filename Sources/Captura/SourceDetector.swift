@@ -20,7 +20,17 @@ final class SourceDetector {
     }
 
     private let windows: [WindowInfo]
+    /// Posição e tamanho das janelas abertas no momento do atalho (coordenadas globais).
+    var windowFrames: [CGRect] { windows.map(\.bounds) }
     private let frontmostPID: pid_t?
+    /// O Captura estava na frente quando a captura começou (botão Capturar da biblioteca, por exemplo).
+    let startedFromCaptura: Bool
+
+    /// Ponteiro do mouse no momento do atalho: posição (coordenadas globais do CoreGraphics),
+    /// imagem e ponto de clique ("hot spot") do cursor que o sistema mostrava.
+    let cursorPoint: CGPoint
+    let cursorImage: NSImage
+    let cursorHotSpot: CGPoint
     private var mouseDown: CGPoint?
     private var mouseUp: CGPoint?
     private var monitor: Any?
@@ -29,6 +39,11 @@ final class SourceDetector {
         let myPID = ProcessInfo.processInfo.processIdentifier
         let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
         frontmostPID = front == myPID ? nil : front
+        startedFromCaptura = front == myPID
+        cursorPoint = Self.globalPoint(NSEvent.mouseLocation)
+        let cursor = NSCursor.currentSystem ?? .arrow
+        cursorImage = cursor.image
+        cursorHotSpot = cursor.hotSpot
 
         let list = (CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
             as? [[String: Any]]) ?? []
@@ -41,6 +56,8 @@ final class SourceDetector {
             else { return nil }
             let app = (w[kCGWindowOwnerName as String] as? String)
                 ?? NSRunningApplication(processIdentifier: pid)?.localizedName ?? ""
+            // Miniaturas do Stage Manager e outros elementos do sistema não são "janelas de origem".
+            guard !["WindowManager", "Dock", "Window Server", "Control Center"].contains(app) else { return nil }
             let title = (w[kCGWindowName as String] as? String) ?? ""
             return WindowInfo(pid: pid, app: app, title: title, bounds: rect)
         }
@@ -65,8 +82,10 @@ final class SourceDetector {
         return CGPoint(x: p.x, y: mainHeight - p.y)
     }
 
-    func detect(mode: CaptureMode) -> CaptureSource? {
+    /// `area`: retângulo capturado, quando o Captura conseguiu localizá-lo na tela.
+    func detect(mode: CaptureMode, area: CGRect? = nil) -> CaptureSource? {
         var point: CGPoint?
+        if let area { point = CGPoint(x: area.midX, y: area.midY) } else {
         switch mode {
         case .region:
             if let d = mouseDown, let u = mouseUp, hypot(u.x - d.x, u.y - d.y) > 4 {
@@ -78,6 +97,7 @@ final class SourceDetector {
             point = mouseUp ?? mouseDown
         case .fullScreen:
             point = nil
+        }
         }
 
         let window: WindowInfo?

@@ -27,6 +27,7 @@ And if it solved my problem, it can solve other people’s too. That’s why it�
 ## Features
 
 - **Screenshot with one shortcut:** region (⌃⇧C), window (⌃⇧2), full screen (⌃⇧3) or full screen after 5 seconds, to catch open menus.
+- **Mouse pointer in the screenshot:** if the pointer is inside the captured area, it shows up in the image, just like on screen (you can turn it off in the menu).
 - **Copy and paste right away:** the capture goes straight to the clipboard. Just press ⌘V.
 - **Annotation editor:** arrow, rectangle, ellipse, text, speech callout, step numbers (1, 2, 3…), highlighter, blur to hide passwords and personal data, and crop.
 - **Everything stays editable:** click an arrow or a callout at any time to move it, stretch it, or change its color or line width. Unlimited undo and redo.
@@ -113,7 +114,7 @@ The app is signed with the local certificate “Captura Local Signing” (in Key
 | ⌃⇧3 | Capture full screen |
 | ⌃⇧L | Open the library |
 
-The menu bar icon also has **Capture Full Screen in 5 s** (for open menus; crop it in the editor afterwards), **Copy Automatically After Capture** (on by default: the capture goes straight to the clipboard; after annotating, use Copy to take the edited version) and **Open at Login**.
+The menu bar icon also has **Capture Full Screen in 5 s** (for open menus; crop it in the editor afterwards), **Show Mouse Pointer in Captures** (on by default: the pointer appears where it was when you pressed the shortcut, if it’s inside the area), **Copy Automatically After Capture** (on by default: the capture goes straight to the clipboard; after annotating, use Copy to take the edited version) and **Open at Login**.
 
 **Language:** Captura uses your macOS language (English or Portuguese; other languages fall back to English). To change it, use the menu bar icon › **Language** › Automatic, Português or English. The app asks to restart and reopens in the new language. You can also pick it in System Settings › General › Language & Region › Applications.
 

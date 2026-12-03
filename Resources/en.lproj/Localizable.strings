@@ -90,3 +90,4 @@
 "Reiniciar agora" = "Restart Now";
 "Depois" = "Later";
 "Em Ajustes do Sistema › Privacidade e Segurança › Gravação de Tela e Áudio do Sistema, ative o Captura. Se ele já estiver na lista, remova-o (botão −) e adicione de novo.\n\nDepois, reabra o Captura (o macOS oferece “Sair e Reabrir”)." = "In System Settings › Privacy & Security › Screen & System Audio Recording, turn on Captura. If it’s already in the list, remove it (− button) and add it again.\n\nThen reopen Captura (macOS offers “Quit & Reopen”).";
+"Mostrar o ponteiro do mouse na captura" = "Show Mouse Pointer in Captures";

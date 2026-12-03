@@ -23,6 +23,12 @@ enum Settings {
         set { UserDefaults.standard.set(newValue, forKey: autoCopyKey) }
     }
 
+    /// Mostrar o ponteiro do mouse na captura, se ele estiver dentro da área (padrão: sim).
+    static var showCursor: Bool {
+        get { UserDefaults.standard.object(forKey: "showCursor") as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: "showCursor") }
+    }
+
     /// Última espessura usada no editor (padrão: Grosso).
     static var lineWidth: CGFloat {
         get { let v = UserDefaults.standard.double(forKey: "lineWidth"); return v > 0 ? v : 7 }
@@ -47,6 +53,7 @@ enum Settings {
 final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelegate {
     private var statusItem: NSStatusItem!
     private var autoCopyItem: NSMenuItem!
+    private var cursorItem: NSMenuItem!
     private var loginItem: NSMenuItem!
     private var languageItems: [NSMenuItem] = []
     private var countdownTimer: Timer?
@@ -135,6 +142,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         menu.addItem(.separator())
         autoCopyItem = item(L("Copiar automaticamente após capturar"), #selector(toggleAutoCopy), "", [])
         menu.addItem(autoCopyItem)
+        cursorItem = item(L("Mostrar o ponteiro do mouse na captura"), #selector(toggleCursor), "", [])
+        menu.addItem(cursorItem)
         loginItem = item(L("Abrir ao iniciar sessão"), #selector(toggleLogin), "", [])
         menu.addItem(loginItem)
         menu.addItem(languageMenuItem())
@@ -244,12 +253,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         autoCopyItem.state = Settings.autoCopy ? .on : .off
+        cursorItem.state = Settings.showCursor ? .on : .off
         let selected = AppLanguage.selected
         for i in languageItems { i.state = (i.representedObject as? String) == selected.rawValue ? .on : .off }
         loginItem.state = SMAppService.mainApp.status == .enabled ? .on : .off
     }
 
     @objc private func toggleAutoCopy() { Settings.autoCopy.toggle() }
+    @objc private func toggleCursor() { Settings.showCursor.toggle() }
 
     // MARK: Idioma
 
@@ -334,16 +345,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         let delay: TimeInterval = hideLibrary ? 0.3 : 0
 
         DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
-            self?.runScreencapture(mode, restoreLibrary: hideLibrary, detector: detector)
+            guard mode != .fullScreen else {
+                self?.runScreencapture(mode, restoreLibrary: hideLibrary, detector: detector, locator: nil)
+                return
+            }
+            // Foto das telas antes da seleção, para depois saber onde ficou a área escolhida.
+            DispatchQueue.global(qos: .userInitiated).async {
+                let locator = ScreenLocator()
+                DispatchQueue.main.async {
+                    self?.runScreencapture(mode, restoreLibrary: hideLibrary, detector: detector, locator: locator)
+                }
+            }
         }
     }
 
-    private func runScreencapture(_ mode: CaptureMode, restoreLibrary: Bool, detector: SourceDetector) {
+    private func runScreencapture(_ mode: CaptureMode, restoreLibrary: Bool, detector: SourceDetector,
+                                  locator: ScreenLocator?) {
         let tmp = FileManager.default.temporaryDirectory
             .appendingPathComponent("captura-\(UUID().uuidString).png")
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
-        process.arguments = mode.arguments + [tmp.path]
+        // Tela inteira não é interativa: o próprio screencapture inclui o ponteiro (-C).
+        let cursorFlag = mode == .fullScreen && Settings.showCursor ? ["-C"] : []
+        process.arguments = mode.arguments + cursorFlag + [tmp.path]
         let errPipe = Pipe()
         process.standardError = errPipe
         Log.write("iniciando screencapture \(process.arguments ?? [])")
@@ -362,7 +386,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                 if blocked {
                     self.showPermissionAlert()
                 } else {
-                    let source = exists ? detector.detect(mode: mode) : nil
+                    let area = exists ? self.locateAndAddCursor(tmp, mode: mode, detector: detector, locator: locator) : nil
+                    let source = exists ? detector.detect(mode: mode, area: area) : nil
                     if let source { Log.write("origem: \(source.app) — \(source.title)") }
                     self.finishCapture(tmp, source: source)
                 }
@@ -377,6 +402,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             if restoreLibrary { showLibrary() }
             NSAlert(error: error).runModal()
         }
+    }
+
+    /// Região e janela: acha a área capturada na foto da tela tirada no atalho, desenha o ponteiro
+    /// onde ele estava (se estiver dentro) e devolve a área, para descobrir de que janela veio.
+    /// Não desenha se a captura começou pelo próprio Captura (o ponteiro estava no botão Capturar).
+    private func locateAndAddCursor(_ url: URL, mode: CaptureMode, detector: SourceDetector,
+                                    locator: ScreenLocator?) -> CGRect? {
+        guard mode != .fullScreen, let locator, let image = PixelBuffer(url: url) else { return nil }
+        let isWindow = mode == .window || (image.opaqueBounds().map { $0 != image.fullRect } ?? false)
+        guard let match = locator.locate(image, isWindow: isWindow, windowFrames: detector.windowFrames) else {
+            Log.write("área capturada não localizada na tela"); return nil
+        }
+        let area = match.globalRect
+        Log.write("área capturada: \(area)")
+        guard Settings.showCursor else { return area }
+        guard !detector.startedFromCaptura else { Log.write("ponteiro: captura iniciada pelo Captura"); return area }
+        let d = match.display, s = d.scale
+        let p = CGPoint(x: (detector.cursorPoint.x - d.bounds.minX) * s - match.offset.x,
+                        y: (detector.cursorPoint.y - d.bounds.minY) * s - match.offset.y)
+        guard match.opaque.contains(p) else { Log.write("ponteiro fora da área"); return area }
+        let ok = CursorOverlay.apply(to: url, at: p, scale: s, cursor: detector.cursorImage, hotSpot: detector.cursorHotSpot)
+        Log.write("ponteiro desenhado: \(ok)")
+        return area
     }
 
     /// O macOS bloqueia a captura até o usuário liberar "Gravação de Tela" para o app.

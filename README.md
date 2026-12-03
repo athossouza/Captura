@@ -27,6 +27,7 @@ E, se resolveu o meu problema, pode resolver o de outras pessoas também. Por is
 ## O que ele faz
 
 - **Captura de tela em um atalho:** região (⌃⇧C), janela (⌃⇧2), tela inteira (⌃⇧3) ou tela inteira com 5 segundos de espera, para pegar menus abertos.
+- **Ponteiro do mouse no print:** se o ponteiro estiver dentro da área capturada, ele aparece na imagem, como na tela (dá para desligar no menu).
 - **Copiar e colar na hora:** a captura já vai para a área de transferência. É só dar ⌘V.
 - **Editor de anotações:** seta, retângulo, elipse, texto, balão de fala, numeração de passos (1, 2, 3…), marca-texto, desfoque para esconder senhas e dados pessoais, e recorte.
 - **Tudo continua editável:** clique numa seta ou num balão a qualquer momento para mover, esticar, mudar a cor ou a espessura. Desfazer e refazer ilimitados.
@@ -117,7 +118,7 @@ Sem esse certificado, o build usa assinatura ad hoc, e a permissão se perde a c
 | ⌃⇧L | Abrir a biblioteca |
 
 No menu do ícone também há: **Capturar tela inteira em 5 s** (para menus abertos; depois recorte no editor),
-**Copiar automaticamente após capturar** (ligado por padrão: a captura vai direto para a área de transferência; depois de anotar, use Copiar para levar a versão editada) e **Abrir ao iniciar sessão**.
+**Mostrar o ponteiro do mouse na captura** (ligado por padrão: o ponteiro aparece na posição em que estava quando você usou o atalho, se estiver dentro da área), **Copiar automaticamente após capturar** (ligado por padrão: a captura vai direto para a área de transferência; depois de anotar, use Copiar para levar a versão editada) e **Abrir ao iniciar sessão**.
 
 **Idioma:** o Captura usa o idioma do macOS (português ou inglês; outros idiomas caem no inglês). Para trocar, use o menu do ícone › **Idioma** › Automático, Português ou English. O app pede para reiniciar e já abre no novo idioma. Também dá para escolher em Ajustes do Sistema › Geral › Idioma e Região › Aplicativos.
 
