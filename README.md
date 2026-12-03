@@ -8,9 +8,9 @@ Uma **alternativa gratuita ao Snagit** feita para o Mac, sem assinatura e sem li
 
 ## Veja o Captura em ação
 
-[![Assista ao vídeo promocional do Captura em português](docs/captura-pt-br.jpg)](https://raw.githubusercontent.com/athossouza/Captura/main/docs/captura-pt-br.mp4)
+[![Assista ao vídeo promocional do Captura em português](docs/captura-pt-br.jpg)](https://cdn.jsdelivr.net/gh/athossouza/Captura@2af099747924ee060c4a4efcdf3804c8223296e1/docs/captura-pt-br.mp4)
 
-[Assistir ou baixar o vídeo em português (32 s)](https://raw.githubusercontent.com/athossouza/Captura/main/docs/captura-pt-br.mp4)
+[Assistir no navegador (32 s)](https://cdn.jsdelivr.net/gh/athossouza/Captura@2af099747924ee060c4a4efcdf3804c8223296e1/docs/captura-pt-br.mp4) · [Baixar MP4](https://raw.githubusercontent.com/athossouza/Captura/main/docs/captura-pt-br.mp4)
 
 ![Editor do Captura: print anotado com retângulo, balão e numeração](docs/editor.png)
 
