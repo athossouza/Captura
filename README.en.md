@@ -6,6 +6,12 @@
 
 A **free Snagit alternative** built for the Mac: no subscription, no paid license, just the features people actually use every day.
 
+## See Captura in action
+
+[![Watch the Captura promo video in English](docs/captura-en.jpg)](https://raw.githubusercontent.com/athossouza/Captura/main/docs/captura-en.mp4)
+
+[Watch or download the video in English (32 s)](https://raw.githubusercontent.com/athossouza/Captura/main/docs/captura-en.mp4)
+
 ![Captura editor: screenshot annotated with a rectangle, a callout and step numbers](docs/editor-en.png)
 
 ## Why Captura exists
